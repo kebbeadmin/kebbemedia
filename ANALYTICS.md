@@ -109,14 +109,22 @@ Recommended in Supabase → Authentication: keep **public sign-ups disabled** if
 doesn't need them, and turn on **leaked-password protection**. Neither affects analytics security
 (non-admins see nothing either way), but both are good hygiene.
 
-## Data retention (not enabled; needs your approval)
+## Data retention (enabled)
 
-Nothing is deleted automatically. Proposed approach, to enable only once you approve:
-1. Keep raw sessions/page views for **13 months** (year-over-year comparisons keep working).
-2. A monthly `pg_cron` job (free on Supabase) deletes rows older than that. Because of
-   `on delete cascade`, removing old sessions also removes their page views and clicks.
+Raw visits are kept for **13 months**, so year-over-year comparisons keep working.
+- A `pg_cron` job named `analytics-retention` runs at 03:17 UTC on the 1st of every month.
+- It calls `analytics.purge_old_data()`, which deletes visits whose last activity is older than
+  13 months. Their page views and clicks go with them (`on delete cascade`).
+- The "all time" totals and "first seen" date on the dashboard therefore cover the last 13 months.
 
-At the sizes above, this is only needed after hundreds of thousands of page views.
+```sql
+-- check the job and its recent runs
+select * from cron.job where jobname = 'analytics-retention';
+select * from cron.job_run_details order by start_time desc limit 5;
+
+-- change the schedule or pause it
+select cron.alter_job((select jobid from cron.job where jobname = 'analytics-retention'), active := false);
+```
 
 ## Files
 
