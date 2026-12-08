@@ -153,12 +153,21 @@
 
   // ----------------------------------------------------------------- auth
   var authEl = $('#auth'), appEl = $('#app'), msgEl = $('#auth-msg');
+  var panes = { login: $('#login-form'), forgot: $('#forgot-form'), reset: $('#reset-form') };
+  function showPane(name) {
+    Object.keys(panes).forEach(function (k) { panes[k].hidden = k !== name; });
+    appEl.hidden = true; authEl.hidden = false;
+  }
+  function flash(el, message, kind) {
+    if (message) { el.textContent = message; el.className = 'auth-msg' + (kind === 'info' ? ' info' : ''); el.hidden = false; }
+    else el.hidden = true;
+  }
   function showLogin(message, kind) {
     state.signedIn = false; state.data = null; state.live = null;
     stopTimers(); disposeCharts();
-    appEl.hidden = true; authEl.hidden = false;
-    if (message) { msgEl.textContent = message; msgEl.className = 'auth-msg' + (kind === 'info' ? ' info' : ''); msgEl.hidden = false; }
-    else msgEl.hidden = true;
+    try { sessionStorage.removeItem('ka_recovery'); } catch (e) {}
+    showPane('login');
+    flash(msgEl, message, kind);
     $('#remember').checked = remember();
     document.title = 'Sign in · Kebbe Analytics';
     setTimeout(function () { ($('#email').value ? $('#password') : $('#email')).focus(); }, 50);
@@ -206,6 +215,88 @@
     }
     await enter(res.data.session);
   });
+
+  // ------------------------------------------------------ password reset
+  // 1) "Forgot password?" asks Supabase to email a one-time link back to this page.
+  // 2) The link returns here with a short-lived recovery token, which is removed from the
+  //    address bar at once and exchanged for a session that may only set a new password.
+  function resetRedirectUrl() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
+  function showForgot(message, kind) {
+    showPane('forgot');
+    flash($('#forgot-msg'), message, kind);
+    if (!$('#forgot-email').value) $('#forgot-email').value = $('#email').value.trim();
+    document.title = 'Reset password · Kebbe Analytics';
+    setTimeout(function () { $('#forgot-email').focus(); }, 50);
+  }
+  $('#forgot-link').addEventListener('click', function () { showForgot(); });
+  $('#forgot-back').addEventListener('click', function () { showLogin(); });
+  $('#forgot-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var email = $('#forgot-email').value.trim(), btn = $('#forgot-btn'), m = $('#forgot-msg');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { flash(m, 'Enter a valid email address.'); return; }
+    btn.disabled = true; btn.firstChild.textContent = 'Sending…'; m.hidden = true;
+    var res = await sb.auth.resetPasswordForEmail(email, { redirectTo: resetRedirectUrl() });
+    btn.disabled = false; btn.firstChild.textContent = 'Send reset link';
+    if (res.error) {
+      flash(m, /rate|too many|seconds/i.test(res.error.message)
+        ? 'Too many reset emails were requested. Please wait a few minutes and try again.'
+        : 'The reset email could not be sent: ' + res.error.message);
+      return;
+    }
+    // Same answer whether or not the address has an account, so the form can't be used to probe emails.
+    flash(m, 'If an account exists for ' + email + ', a reset link is on its way. Check your inbox and spam folder. The link can be used once.', 'info');
+  });
+
+  function showReset(session, message) {
+    try { sessionStorage.setItem('ka_recovery', '1'); } catch (e) {}
+    showPane('reset');
+    flash($('#reset-msg'), message);
+    $('#reset-who').textContent = 'For ' + ((session.user && session.user.email) || 'your account') + '. At least 8 characters.';
+    document.title = 'Choose a new password · Kebbe Analytics';
+    setTimeout(function () { $('#new-password').focus(); }, 50);
+  }
+  $('#reset-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var p1 = $('#new-password').value, p2 = $('#new-password2').value, btn = $('#reset-btn'), m = $('#reset-msg');
+    if (p1.length < 8) { flash(m, 'Use at least 8 characters.'); return; }
+    if (p1 !== p2) { flash(m, 'The two passwords do not match.'); return; }
+    btn.disabled = true; btn.firstChild.textContent = 'Saving…'; m.hidden = true;
+    var res = await sb.auth.updateUser({ password: p1 });
+    btn.disabled = false; btn.firstChild.textContent = 'Save new password';
+    if (res.error) {
+      var msg = res.error.message || '';
+      flash(m, /different|same/i.test(msg) ? 'Choose a password different from your current one.'
+        : /session|jwt|expired|not authenticated/i.test(msg) ? 'This reset session has expired. Request a new link.'
+        : msg);
+      return;
+    }
+    $('#new-password').value = ''; $('#new-password2').value = '';
+    try { sessionStorage.removeItem('ka_recovery'); } catch (err) {}
+    var cur = await sb.auth.getSession();
+    if (cur.data && cur.data.session) await enter(cur.data.session);
+    else showLogin('Password updated. Sign in with your new password.', 'info');
+  });
+  $('#reset-cancel').addEventListener('click', async function () {
+    await sb.auth.signOut({ scope: 'local' });
+    showLogin('Your password was not changed.', 'info');
+  });
+
+  // Reads a Supabase email-link redirect, if this page load is one. Returns null when it isn't.
+  async function readAuthRedirect() {
+    var h = new URLSearchParams(location.hash.replace(/^#/, '')), q = new URLSearchParams(location.search);
+    if (!(h.has('access_token') || h.has('error_description') || q.has('token_hash') || q.has('error_description'))) return null;
+    history.replaceState(null, '', location.pathname);   // keep tokens out of the address bar and history
+    var expired = 'This reset link has expired or was already used. Request a new one.';
+    var err = h.get('error_description') || q.get('error_description');
+    if (err) return { error: /expired|invalid/i.test(err) ? expired : 'The link could not be used: ' + err };
+    var res;
+    if (q.get('token_hash') && q.get('type') === 'recovery') res = await sb.auth.verifyOtp({ token_hash: q.get('token_hash'), type: 'recovery' });
+    else if (h.get('type') === 'recovery' && h.get('access_token') && h.get('refresh_token')) res = await sb.auth.setSession({ access_token: h.get('access_token'), refresh_token: h.get('refresh_token') });
+    else return null;  // not a password-reset link: ignore it
+    if (res.error || !res.data || !res.data.session) return { error: expired };
+    return { recovery: res.data.session };
+  }
+
   $('#pw-toggle').addEventListener('click', function () {
     var i = $('#password'), show = i.type === 'password';
     i.type = show ? 'text' : 'password';
@@ -777,7 +868,11 @@
     if (v === 'live') loadLive();
     window.scrollTo(0, 0);
   }
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', function () {
+    // An email link opened in a tab that already shows the dashboard: reload so boot() handles it.
+    if (/(^|[#&])(access_token|error_description)=/.test(location.hash)) { location.reload(); return; }
+    route();
+  });
 
   // ---------------------------------------------------------- range menu
   var menu = $('#range-menu'), rbtn = $('#range-btn');
@@ -816,9 +911,15 @@
   async function boot() {
     if (window.top !== window.self) { document.body.textContent = 'This page cannot be embedded.'; return; } // clickjacking guard
     syncRangeUI();
+    var link = await readAuthRedirect();
+    if (link && link.error) { showForgot(link.error); document.body.classList.remove('booting'); return; }
+    if (link && link.recovery) { showReset(link.recovery); document.body.classList.remove('booting'); return; }
     var res = await sb.auth.getSession();
     var session = res.data && res.data.session;
-    if (session) await enter(session);
+    var recovering = false;
+    try { recovering = sessionStorage.getItem('ka_recovery') === '1'; } catch (e) {}
+    if (session && recovering) showReset(session);
+    else if (session) await enter(session);
     else showLogin();
     document.body.classList.remove('booting');
   }

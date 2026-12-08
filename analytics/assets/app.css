@@ -129,6 +129,11 @@ body:not(.booting) .boot { opacity: 0; pointer-events: none; }
 .check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .auth-msg { padding: 10px 12px; border-radius: var(--radius-sm); font-size: 13px; background: rgba(240,112,112,0.1); border: 1px solid rgba(240,112,112,0.3); color: #ffb4b4; }
 .auth-msg.info { background: var(--accent-soft); border-color: rgba(51,140,237,0.35); color: #cfe3fb; }
+.auth-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.link-btn { background: none; border: 0; padding: 2px 0; font: inherit; font-size: 13px; font-weight: 500; color: #7fb6f4; cursor: pointer; border-radius: 4px; }
+.link-btn:hover { color: #a9cdf8; text-decoration: underline; }
+.link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.link-btn.center { justify-self: center; align-self: center; }
 .auth-foot { margin: 0; display: flex; gap: 7px; align-items: center; justify-content: center; font-size: 12px; color: var(--text-3); }
 .auth-foot .ic { width: 14px; height: 14px; }
 

@@ -105,6 +105,11 @@ select id, 'added by owner' from auth.users where email = 'person@example.com';
 delete from analytics.admins where user_id = (select id from auth.users where email = 'person@example.com');
 ```
 
+**Forgot password:** the sign-in screen has a "Forgot password?" link that emails a one-time reset
+link. For that link to come back to the dashboard, add
+`https://kebbeadmin.github.io/kebbemedia/analytics/` under Supabase → Authentication → URL
+Configuration → **Redirect URLs**. Without it, Supabase sends the link to the project's Site URL instead.
+
 Recommended in Supabase → Authentication: keep **public sign-ups disabled** if the kebbe-hub portal
 doesn't need them, and turn on **leaked-password protection**. Neither affects analytics security
 (non-admins see nothing either way), but both are good hygiene.

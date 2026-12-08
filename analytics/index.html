@@ -94,9 +94,53 @@
         <input id="password" type="password" autocomplete="current-password" required placeholder="••••••••">
         <button type="button" class="pw-toggle" id="pw-toggle" aria-label="Show password"><svg class="ic"><use href="#i-eye"/></svg></button></div>
     </label>
-    <label class="check"><input type="checkbox" id="remember"> <span>Keep me signed in on this device</span></label>
+    <div class="auth-row">
+      <label class="check"><input type="checkbox" id="remember"> <span>Keep me signed in on this device</span></label>
+      <button type="button" class="link-btn" id="forgot-link">Forgot password?</button>
+    </div>
     <button class="btn primary block" id="login-btn" type="submit"><span>Sign in</span><svg class="ic"><use href="#i-arrow-right"/></svg></button>
     <p class="auth-foot"><svg class="ic"><use href="#i-shield-check"/></svg> Protected by Supabase Auth &amp; row-level security</p>
+  </form>
+
+  <form class="auth-card" id="forgot-form" novalidate hidden>
+    <div class="auth-head">
+      <div class="brand-mark"><span>K</span></div>
+      <div>
+        <h1>Reset password</h1>
+        <p class="muted">We'll email you a link to choose a new password.</p>
+      </div>
+    </div>
+    <div class="auth-msg" id="forgot-msg" role="alert" hidden></div>
+    <label class="field">
+      <span>Email</span>
+      <div class="input-wrap"><svg class="ic"><use href="#i-mail"/></svg>
+        <input id="forgot-email" type="email" autocomplete="username" required spellcheck="false" autocapitalize="off" placeholder="you@company.com"></div>
+    </label>
+    <button class="btn primary block" id="forgot-btn" type="submit"><span>Send reset link</span><svg class="ic"><use href="#i-mail"/></svg></button>
+    <button type="button" class="link-btn center" id="forgot-back">Back to sign in</button>
+  </form>
+
+  <form class="auth-card" id="reset-form" novalidate hidden>
+    <div class="auth-head">
+      <div class="brand-mark"><span>K</span></div>
+      <div>
+        <h1>Choose a new password</h1>
+        <p class="muted" id="reset-who">At least 8 characters.</p>
+      </div>
+    </div>
+    <div class="auth-msg" id="reset-msg" role="alert" hidden></div>
+    <label class="field">
+      <span>New password</span>
+      <div class="input-wrap"><svg class="ic"><use href="#i-lock"/></svg>
+        <input id="new-password" type="password" autocomplete="new-password" required minlength="8" placeholder="••••••••"></div>
+    </label>
+    <label class="field">
+      <span>Confirm new password</span>
+      <div class="input-wrap"><svg class="ic"><use href="#i-lock"/></svg>
+        <input id="new-password2" type="password" autocomplete="new-password" required minlength="8" placeholder="••••••••"></div>
+    </label>
+    <button class="btn primary block" id="reset-btn" type="submit"><span>Save new password</span><svg class="ic"><use href="#i-arrow-right"/></svg></button>
+    <button type="button" class="link-btn center" id="reset-cancel">Cancel</button>
   </form>
 </main>
 
